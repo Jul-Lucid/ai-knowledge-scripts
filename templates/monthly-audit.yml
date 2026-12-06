@@ -1,0 +1,40 @@
+# Copy this file to .github/workflows/monthly-audit.yml in your PRIVATE
+# notes repo (Jul-Lucid/ai-knowledge-notes). It runs there, with that repo's
+# own GITHUB_TOKEN, and only calls the public audit workflow.
+name: Monthly knowledge audit
+
+on:
+  schedule:
+    - cron: "0 6 1 * *"   # 06:00 UTC on the 1st of every month
+  workflow_dispatch:
+    inputs:
+      only:
+        description: Glob under notes/ to limit the run
+        default: "**/*.md"
+      dry_run:
+        description: Preview only (no commit, no digest)
+        type: boolean
+        default: false
+
+concurrency:
+  group: knowledge-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    permissions:
+      contents: write
+    uses: Jul-Lucid/ai-knowledge-scripts/.github/workflows/audit.yml@main
+    with:
+      model: gemini-3.8-flash
+      only: ${{ inputs.only || '**/*.md' }}
+      dry_run: ${{ inputs.dry_run || false }}
+    secrets:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+      SMTP_HOST: ${{ secrets.SMTP_HOST }}
+      SMTP_PORT: ${{ secrets.SMTP_PORT }}
+      EMAIL_TO: ${{ secrets.EMAIL_TO }}
