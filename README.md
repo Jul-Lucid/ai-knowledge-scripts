@@ -82,7 +82,7 @@ with the repo's own `GITHUB_TOKEN`. No personal access token is needed.
 | `TELEGRAM_CHAT_ID` | for Telegram | Send your bot a message, then open `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy `chat.id`. |
 | `SMTP_USER` | for email | Your Gmail address. |
 | `SMTP_PASSWORD` | for email | A Gmail [app password](https://myaccount.google.com/apppasswords) (needs 2-step verification). |
-| `EMAIL_TO` | no | Recipient. Defaults to `SMTP_USER`. |
+| `EMAIL_TO` | yes | Address the digest is sent to. |
 | `SMTP_HOST` / `SMTP_PORT` | no | Default `smtp.gmail.com` / `465`. |
 
 A channel whose secrets are missing is skipped.

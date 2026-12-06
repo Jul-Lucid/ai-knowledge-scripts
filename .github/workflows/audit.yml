@@ -39,7 +39,7 @@ on:
       SMTP_PORT:
         required: false
       EMAIL_TO:
-        required: false
+        required: true
 
 jobs:
   audit:
