@@ -1,12 +1,11 @@
-"""Send the monthly digest by email (SMTP) and Telegram. Each channel is
-skipped if its settings are missing."""
+"""Send the monthly digest as a GitHub issue in the notes repo (GitHub then
+emails you) and by Telegram. Each channel is skipped if its settings are
+missing. No email password is ever needed."""
 
 import json
 import os
-import smtplib
-import ssl
+import urllib.error
 import urllib.request
-from email.message import EmailMessage
 from html import escape
 
 TELEGRAM_LIMIT = 4000  # Telegram allows 4096 chars per message.
@@ -16,62 +15,41 @@ def _changed(results):
     return [r for r in results if r["status"] in ("edit", "rewrite")]
 
 
-def _html_digest(results, month, report_url=None):
-    changed = _changed(results)
-    errors = [r for r in results if r["status"] == "error"]
-    parts = [
-        f"<h2>Knowledge audit {escape(month)}</h2>",
-        f"<p>{len(results)} notes checked, {len(changed)} changed, {len(errors)} errors.</p>",
-    ]
-    if not changed:
-        parts.append("<p>Everything is still up to date.</p>")
-    for r in changed:
-        parts.append(f"<h3>{escape(r['topic'])} ({r['status']})</h3>")
-        parts.append(f"<p><code>{escape(r['path'])}</code></p>")
-        if r["summary"]:
-            parts.append(f"<p><b>What changed:</b> {escape(r['summary'])}</p>")
-        if r["mental_model"]:
-            parts.append(f"<p><b>New mental model:</b> {escape(r['mental_model'])}</p>")
-        if r["sources"]:
-            links = ", ".join(
-                f'<a href="{escape(s["url"], quote=True)}">{escape(s["title"] or f"source {i}")}</a>'
-                for i, s in enumerate(r["sources"], 1)
-            )
-            parts.append(f"<p><b>Sources:</b> {links}</p>")
-    if errors:
-        parts.append("<h3>Errors</h3><ul>")
-        parts += [f"<li><code>{escape(r['path'])}</code>: {escape(r['summary'])}</li>" for r in errors]
-        parts.append("</ul>")
-    if report_url:
-        parts.append(f'<p><a href="{escape(report_url, quote=True)}">Full report</a></p>')
-    return "\n".join(parts)
-
-
-def send_email(subject, text, html):
-    user = os.environ.get("SMTP_USER")
-    password = os.environ.get("SMTP_PASSWORD")
-    if not (user and password):
-        print("Email skipped: SMTP_USER / SMTP_PASSWORD not set.")
+def create_issue(title, body):
+    """Open an issue in the notes repo. GitHub then emails the repo owner,
+    who is assigned to it. Uses the workflow's own GITHUB_TOKEN."""
+    token = os.environ.get("GITHUB_TOKEN")
+    repo = os.environ.get("GITHUB_REPOSITORY")
+    if not (token and repo):
+        print("GitHub issue skipped: GITHUB_TOKEN / GITHUB_REPOSITORY not set.")
         return
-    host = os.environ.get("SMTP_HOST") or "smtp.gmail.com"
-    port = int(os.environ.get("SMTP_PORT") or 465)
-    msg = EmailMessage()
-    msg["Subject"] = subject
-    msg["From"] = os.environ.get("EMAIL_FROM") or user
-    msg["To"] = os.environ.get("EMAIL_TO") or user
-    msg.set_content(text)
-    msg.add_alternative(html, subtype="html")
-    context = ssl.create_default_context()
-    if port == 465:
-        with smtplib.SMTP_SSL(host, port, context=context) as s:
-            s.login(user, password)
-            s.send_message(msg)
-    else:
-        with smtplib.SMTP(host, port) as s:
-            s.starttls(context=context)
-            s.login(user, password)
-            s.send_message(msg)
-    print(f"Email sent to {msg['To']}.")
+    api = os.environ.get("GITHUB_API_URL") or "https://api.github.com"
+    payload = {"title": title, "body": body[:65000], "labels": ["knowledge-audit"]}
+    owner = os.environ.get("GITHUB_REPOSITORY_OWNER")
+    if owner:
+        # Being assigned makes GitHub notify the owner even if they only
+        # watch "Participating and @mentions".
+        payload["assignees"] = [owner]
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "Content-Type": "application/json",
+    }
+
+    def post(data):
+        req = urllib.request.Request(f"{api}/repos/{repo}/issues",
+                                     data=json.dumps(data).encode(), headers=headers)
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return json.loads(resp.read())["html_url"]
+
+    try:
+        url = post(payload)
+    except urllib.error.HTTPError as e:
+        if e.code != 422:
+            raise
+        # Label or assignee refused: open the issue without them.
+        url = post({"title": title, "body": payload["body"]})
+    print(f"GitHub issue opened: {url}")
 
 
 def _telegram_chunks(results, month, report_url=None):
@@ -133,9 +111,10 @@ def send_telegram(chunks):
 
 def send_digest(results, month, report_text, report_url=None):
     changed = len(_changed(results))
-    subject = f"Knowledge audit {month}: {changed} note(s) changed"
+    title = f"Knowledge audit {month}: {changed} note(s) changed"
+    body = report_text + (f"\n\n[Report file]({report_url})" if report_url else "")
     for name, fn in (
-        ("email", lambda: send_email(subject, report_text, _html_digest(results, month, report_url))),
+        ("github issue", lambda: create_issue(title, body)),
         ("telegram", lambda: send_telegram(_telegram_chunks(results, month, report_url))),
     ):
         try:
