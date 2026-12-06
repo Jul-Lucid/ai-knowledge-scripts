@@ -3,7 +3,9 @@
 Monthly AI audit of a personal knowledge base. Once a month, every note is
 checked against the web by Gemini (with Grounding with Google Search). Obsolete
 notes are fixed in place or rewritten, a report is committed, and a digest of
-what changed, and the new mental models, is sent by email and Telegram.
+what changed, and the new mental models, is posted as a GitHub issue in the
+notes repo (GitHub emails it to you) and sent by Telegram. No email password
+is needed anywhere.
 
 This repo is **public and holds only code**. Notes live in a separate
 **private** repo (`Jul-Lucid/ai-knowledge-notes`). The audit runs inside the
@@ -27,8 +29,9 @@ For each note under `notes/**/*.md`:
 3. `apply.py` writes the new content, sets `last_checked`, adds cited sources to
    the frontmatter, writes `reports/YYYY-MM.md`, and commits. **Git history is
    the undo**: revert the audit commit to roll back.
-4. `notify.py` sends the digest by SMTP email and the Telegram Bot API, with
-   sources linked.
+4. `notify.py` opens a GitHub issue in the notes repo with the digest, assigned
+   to the repo owner so GitHub emails it, and sends it by the Telegram Bot API,
+   with sources linked.
 
 Images under `assets/` are not sent to the model. Image references in notes are
 kept as they are.
@@ -69,7 +72,15 @@ Actions tab (with an optional dry run).
 
 In the notes repo, under **Settings → Actions → General → Workflow
 permissions**, choose **Read and write permissions** so the audit can commit
-with the repo's own `GITHUB_TOKEN`. No personal access token is needed.
+and open the digest issue with the repo's own `GITHUB_TOKEN`. No personal
+access token or password is needed.
+
+To get the digest by email, make sure GitHub emails you about the notes repo:
+- In [notification settings](https://github.com/settings/notifications), under
+  **Participating, @mentions and custom**, tick **Email**. The digest issue is
+  assigned to you, which counts as participating.
+- Optional: on the notes repo, click **Watch → All Activity** to be notified of
+  every audit issue even if you are not assigned.
 
 ### 2. Add secrets to the notes repo
 
@@ -80,12 +91,9 @@ with the repo's own `GITHUB_TOKEN`. No personal access token is needed.
 | `GEMINI_API_KEY` | yes | From [Google AI Studio](https://aistudio.google.com/apikey). Grounding with Google Search is billed per query beyond the free tier. |
 | `TELEGRAM_BOT_TOKEN` | for Telegram | Create a bot with [@BotFather](https://t.me/BotFather). |
 | `TELEGRAM_CHAT_ID` | for Telegram | Send your bot a message, then open `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy `chat.id`. |
-| `SMTP_USER` | for email | Your Gmail address. |
-| `SMTP_PASSWORD` | for email | A Gmail [app password](https://myaccount.google.com/apppasswords) (needs 2-step verification). |
-| `EMAIL_TO` | yes | Address the digest is sent to. |
-| `SMTP_HOST` / `SMTP_PORT` | no | Default `smtp.gmail.com` / `465`. |
 
-A channel whose secrets are missing is skipped.
+If the Telegram secrets are missing, Telegram is skipped. The GitHub issue
+needs no secret.
 
 ### 3. Try it
 

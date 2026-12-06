@@ -79,7 +79,7 @@ def main():
     ap.add_argument("--only", default="**/*.md", help="glob under notes/, e.g. 'llms/*.md'")
     ap.add_argument("--model", default=None, help=f"Gemini model (default: $GEMINI_MODEL or {gemini.DEFAULT_MODEL})")
     ap.add_argument("--dry-run", action="store_true", help="print results, write nothing, send nothing")
-    ap.add_argument("--no-notify", action="store_true", help="skip email and Telegram")
+    ap.add_argument("--no-notify", action="store_true", help="skip the GitHub issue and Telegram")
     ap.add_argument("--no-commit", action="store_true", help="write files but do not commit")
     ap.add_argument("--push", action="store_true", help="git push after committing")
     args = ap.parse_args()

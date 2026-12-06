@@ -30,16 +30,6 @@ on:
         required: false
       TELEGRAM_CHAT_ID:
         required: false
-      SMTP_USER:
-        required: false
-      SMTP_PASSWORD:
-        required: false
-      SMTP_HOST:
-        required: false
-      SMTP_PORT:
-        required: false
-      EMAIL_TO:
-        required: true
 
 jobs:
   audit:
@@ -47,6 +37,7 @@ jobs:
     timeout-minutes: 120
     permissions:
       contents: write
+      issues: write
     steps:
       - name: Check out notes (calling repo)
         uses: actions/checkout@v6
@@ -72,11 +63,7 @@ jobs:
           GEMINI_MODEL: ${{ inputs.model }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          SMTP_USER: ${{ secrets.SMTP_USER }}
-          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
-          SMTP_HOST: ${{ secrets.SMTP_HOST }}
-          SMTP_PORT: ${{ secrets.SMTP_PORT }}
-          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+          GITHUB_TOKEN: ${{ github.token }}
           ONLY: ${{ inputs.only }}
         run: |
           git config user.name "knowledge-audit[bot]"
