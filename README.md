@@ -107,12 +107,14 @@ python ../ai-knowledge-scripts/audit/main.py --only "llms/*.md" --dry-run
 python ../ai-knowledge-scripts/audit/main.py --no-notify
 ```
 
-Options: `--model` (default `gemini-3.8-flash`, or `$GEMINI_MODEL`),
+Options: `--model` (default `gemini-4-argon`, or `$GEMINI_MODEL`),
 `--only GLOB`, `--dry-run`, `--no-notify`, `--no-commit`, `--push`.
 
 ## Choosing a model
 
-The default is `gemini-3.8-flash`. For a cheaper run use
-`gemini-3.5-flash-lite`; for harder reasoning use `gemini-4-argon`. Set it
-with the `model:` input in the caller workflow. Current names are listed at
+The default is `gemini-4-argon`, Google's flagship reasoning model, because
+judging whether knowledge is obsolete needs strong reasoning, and a monthly run
+over a few notes costs little. For a cheaper run use `gemini-3.8-flash` or
+`gemini-3.5-flash-lite`. Change it with the `model:` input in the caller
+workflow, or `--model` / `$GEMINI_MODEL` locally. Current names are listed at
 <https://ai.google.dev/gemini-api/docs/models>.

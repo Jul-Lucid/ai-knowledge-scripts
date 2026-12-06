@@ -16,7 +16,7 @@ from google.genai import errors, types
 
 import prompts
 
-DEFAULT_MODEL = "gemini-3.8-flash"
+DEFAULT_MODEL = "gemini-4-argon"
 MAX_RETRIES = 3
 
 _client = None

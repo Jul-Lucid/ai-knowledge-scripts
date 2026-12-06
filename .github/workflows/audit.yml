@@ -10,7 +10,7 @@ on:
       model:
         description: Gemini model to use
         type: string
-        default: gemini-3.8-flash
+        default: gemini-4-argon
       only:
         description: Glob under notes/ to limit the run (e.g. "llms/*.md")
         type: string
