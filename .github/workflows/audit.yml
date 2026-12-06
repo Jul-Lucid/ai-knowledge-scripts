@@ -1,0 +1,86 @@
+# Reusable workflow: audits the notes of the repo that CALLS it.
+# The calling repo (your private notes repo) is checked out, edited and
+# committed with its own GITHUB_TOKEN. No notes ever touch this public repo.
+# See templates/monthly-audit.yml for the caller.
+name: Knowledge audit
+
+on:
+  workflow_call:
+    inputs:
+      model:
+        description: Gemini model to use
+        type: string
+        default: gemini-4-argon
+      only:
+        description: Glob under notes/ to limit the run (e.g. "llms/*.md")
+        type: string
+        default: "**/*.md"
+      dry_run:
+        description: Print proposed changes only; write, commit and send nothing
+        type: boolean
+        default: false
+      scripts_ref:
+        description: Branch or tag of ai-knowledge-scripts to run
+        type: string
+        default: main
+    secrets:
+      GEMINI_API_KEY:
+        required: true
+      TELEGRAM_BOT_TOKEN:
+        required: false
+      TELEGRAM_CHAT_ID:
+        required: false
+      SMTP_USER:
+        required: false
+      SMTP_PASSWORD:
+        required: false
+      SMTP_HOST:
+        required: false
+      SMTP_PORT:
+        required: false
+      EMAIL_TO:
+        required: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    steps:
+      - name: Check out notes (calling repo)
+        uses: actions/checkout@v6
+
+      - name: Check out audit scripts
+        uses: actions/checkout@v6
+        with:
+          repository: Jul-Lucid/ai-knowledge-scripts
+          ref: ${{ inputs.scripts_ref }}
+          path: .audit-scripts
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: pip install -r .audit-scripts/requirements.txt
+
+      - name: Run audit
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ inputs.model }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+          ONLY: ${{ inputs.only }}
+        run: |
+          git config user.name "knowledge-audit[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          args=(--only "$ONLY" --push)
+          if [ "${{ inputs.dry_run }}" = "true" ]; then args=(--only "$ONLY" --dry-run); fi
+          python .audit-scripts/audit/main.py "${args[@]}"
